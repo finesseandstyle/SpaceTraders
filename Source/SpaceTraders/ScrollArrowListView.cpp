@@ -34,6 +34,7 @@ void UScrollArrowListView::ReleaseSlateResources(bool bReleaseChildren)
 FScrollArrowBarSettings UScrollArrowListView::MakeSlateSettings() const
 {
 	FScrollArrowBarSettings Settings;
+	Settings.bShowArrowButtons = bShowArrowButtons;
 	Settings.bAlwaysShowScrollBar = bAlwaysShowScrollBar;
 	Settings.bDisableArrowsAtLimits = bDisableArrowsAtScrollLimits;
 	Settings.bIgnoreScrollAnimationWhileDragging = bIgnoreScrollAnimationWhenDragging;
@@ -53,6 +54,12 @@ void UScrollArrowListView::ApplyArrowSettings()
 	{
 		ArrowList->SetArrowSettings(MakeSlateSettings());
 	}
+}
+
+void UScrollArrowListView::SetShowArrowButtons(bool bInShowArrowButtons)
+{
+	bShowArrowButtons = bInShowArrowButtons;
+	ApplyArrowSettings();
 }
 
 void UScrollArrowListView::SetAlwaysShowScrollBar(bool bInAlwaysShowScrollBar)

@@ -240,6 +240,11 @@ void SScrollArrowBar::ApplyStyles()
 {
 	ChildSlot.SetPadding(Settings.SideBarPadding);
 
+	// Collapsed arrows drop out of the layout, so the (fill) track slot takes the whole bar.
+	const EVisibility ArrowVisibility = Settings.bShowArrowButtons ? EVisibility::Visible : EVisibility::Collapsed;
+	StartSizeBox->SetVisibility(ArrowVisibility);
+	EndSizeBox->SetVisibility(ArrowVisibility);
+
 	ConfigureButton(StartButton, StartSizeBox, StartGlyph, StartSlateStyle, StartArrowBrush, Settings.StartButtonStyle, GetDirection(false));
 	ConfigureButton(EndButton, EndSizeBox, EndGlyph, EndSlateStyle, EndArrowBrush, Settings.EndButtonStyle, GetDirection(true));
 

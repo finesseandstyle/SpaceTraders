@@ -34,6 +34,14 @@ public:
 	// ---- Behaviour -----------------------------------------------------------------------
 
 	/**
+	 * Show the up / down (left / right) arrow buttons. When off, this behaves like a regular list
+	 * view with all the other options still available (sidebar background and padding, always show,
+	 * ignore animation while dragging, ...) and the scroll bar fills the whole sidebar.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Scroll Arrows")
+	bool bShowArrowButtons = true;
+
+	/**
 	 * Keep the scroll bar area visible even when every item fits on screen. In that state the
 	 * arrow buttons are greyed out and the scroll track is hidden.
 	 */
@@ -99,6 +107,9 @@ public:
 	FScrollArrowButtonStyle EndButtonStyle;
 
 	// ---- Runtime API ---------------------------------------------------------------------
+
+	UFUNCTION(BlueprintCallable, Category = "Scroll Arrows")
+	void SetShowArrowButtons(bool bInShowArrowButtons);
 
 	UFUNCTION(BlueprintCallable, Category = "Scroll Arrows")
 	void SetAlwaysShowScrollBar(bool bInAlwaysShowScrollBar);

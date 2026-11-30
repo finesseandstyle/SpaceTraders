@@ -25,6 +25,9 @@ struct FScrollArrowBarSettings
 		SideBarBackground.DrawAs = ESlateBrushDrawType::NoDrawType; // invisible unless the user opts in
 	}
 
+	/** Show the two arrow buttons. When off, the scroll bar fills the whole sidebar. */
+	bool bShowArrowButtons = true;
+
 	/** Keep the arrow bar on screen (buttons greyed out, track hidden) when nothing can scroll. */
 	bool bAlwaysShowScrollBar = false;
 
@@ -63,6 +66,9 @@ DECLARE_DELEGATE_OneParam(FOnScrollArrowScroll, float /*DeltaInItems*/);
 /**
  * The "sidebar": [Start arrow] [ SScrollBar ] [End arrow]  (stacked vertically, or side by side
  * when horizontal), on top of an optional background brush and inside an optional padding.
+ *
+ * With the arrow buttons turned off only the scroll bar remains and it fills the whole sidebar
+ * (background, padding, always-show and thickness all keep working).
  *
  * The bar is exactly "Scroll Bar Style -> Thickness" wide (tall when horizontal): the arrows, the
  * track and the background all share that size, so nothing shifts when the thumb appears. The
