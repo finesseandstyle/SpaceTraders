@@ -159,10 +159,10 @@ namespace GameLogic
 
     // ── Ship speed (Space Rangers HD derived) ──────────────────────────────────
     /**
-     * ShipBaseSpeed - Includes Base Speed + potential Upgrades and Micromodule effects (not including global effects)
+     * ShipBaseSpeed - Includes Hull's Base Speed + Bonus Speed - potential Upgrades and Micromodule effects (not including global effects)
      * ShipMass - Calculated from ShipState's CurrentMass (GetTotalShipMass())
      * SlowdownMultiplier - OnHitEffects that reduce our SlowdownMultiplier to a min of 0.5
-     * ShipReliability - Replaces SRHD's Engine broken check, either 1.0, 0.75 or 0.3 depending on threshold
+     * bEngineOperational - false if engine is disabled/broken
      * MultiplierBonuses - Artifacts like Psi Matter Accelerator and Stimulant Gaalian Alacrity that grant % change
      * FlatBonuses - Artifacts like Soplanator and Acrine (Global) that give flat bonuses
      */

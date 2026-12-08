@@ -150,57 +150,6 @@ namespace GameMath
         return NearestObject;
     }
 
-    UFUNCTION()
-    AGameObject GetNearestGameObject_Trace(AGameObject Self, float Radius)
-    {
-        if (Self == nullptr || Radius <= 0.0)
-            return nullptr;
-
-        FVector SelfLocation = Self.GetActorLocation();
-
-        TArray<FHitResult> HitResults;
-        TArray<AActor> ActorsToIgnore;
-        ActorsToIgnore.Add(Self);
-
-        bool bHit = System::SphereTraceMulti(
-            SelfLocation,
-            SelfLocation,
-            Radius,
-            ETraceTypeQuery::TraceTypeQuery1, // TODO: Use A trace query only for playfield objects
-            false,
-            ActorsToIgnore,
-            EDrawDebugTrace::None,
-            HitResults,
-            true
-        );
-
-        if (!bHit)
-            return nullptr;
-
-        AGameObject NearestObject = nullptr;
-        float RadiusSq = Radius * Radius;
-        float ClosestDistanceSq = RadiusSq;
-
-        for (const FHitResult& Hit : HitResults)
-        {
-            AGameObject FoundObject = Cast<AGameObject>(Hit.GetActor());
-
-            // Skip nulls, non-matching classes, or Self
-            if (FoundObject == nullptr || FoundObject == Self)
-                continue;
-
-            float DistSq = SelfLocation.DistSquared2D(FoundObject.GetActorLocation());
-
-            if (DistSq < ClosestDistanceSq)
-            {
-                ClosestDistanceSq = DistSq;
-                NearestObject = FoundObject;
-            }
-        }
-
-        return NearestObject;
-    }
-
     float RandomNormalInRange(float Min, float Max)
     {
         if (Max <= Min)

@@ -653,7 +653,7 @@ class UShipStateComponent : UActorComponent
     float GetShipSpeed()
     {
         UItemHull HullFragment = GetHullFragment();
-        if (!EquipmentSlots.Contains(GameplayTags::SpaceShip_Equipment_Engine))
+        if (!EquipmentSlots.Contains(GameplayTags::SpaceShip_Equipment_Engine) || !EquipmentSlots.Contains(GameplayTags::SpaceShip_Equipment_FuelTank))
             return 0.0;
         UItemEquipment Engine = UGameUtility::GetItemFragment(EquipmentSlots[GameplayTags::SpaceShip_Equipment_Engine].Fragments, UItemEquipment);
         if (HullFragment == nullptr || Engine == nullptr)

@@ -1,3 +1,12 @@
+enum EContainerZone
+{
+    CurrentLoadout,
+    CurrentInventory,
+    PlanetsideStorage,
+    PlanetsideShop,
+    None
+}
+
 enum EMicromoduleType
 {
 	Blue,   //Level 3

@@ -226,7 +226,7 @@ class UTurnResolutionSubsystem : UScriptWorldSubsystem
             if (DistToTarget <= FullStep || DistToTarget <= 0.001)
             {
                 // Impact target
-                FRotator ImpactRotation = ToTarget.IsNearlyZero() ? FRotator::ZeroRotator : ToTarget.Rotation();
+                FRotator ImpactRotation = ToTarget.IsNearlyZero() ? FRotator::ZeroRotator : ToTarget.ToOrientationRotator();
 
                 if (Shot.NiagaraComponent != nullptr)
                 {
@@ -255,7 +255,7 @@ class UTurnResolutionSubsystem : UScriptWorldSubsystem
                 // Step towards target at constant speed
                 FVector Direction = ToTarget / DistToTarget; // Normalized direction vector
                 Shot.CurrentPosition = Shot.CurrentPosition + (Direction * FullStep);
-                FRotator CurrentRotation = Direction.Rotation();
+                FRotator CurrentRotation = Direction.ToOrientationRotator();
 
                 if (Shot.NiagaraComponent != nullptr)
                 {
@@ -479,7 +479,7 @@ class UTurnResolutionSubsystem : UScriptWorldSubsystem
 
         FVector InitialTargetPos = TargetRoot.WorldLocation;
         FVector InitialDir = (InitialTargetPos - MuzzleLocation).GetSafeNormal();
-        FRotator InitialRotation = InitialDir.IsNearlyZero() ? FRotator::ZeroRotator : InitialDir.Rotation();
+        FRotator InitialRotation = InitialDir.IsNearlyZero() ? FRotator::ZeroRotator : InitialDir.ToOrientationRotator();
 
         NewShot.NiagaraComponent = Niagara::SpawnSystemAtLocation(
             TracerVfx,
