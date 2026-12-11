@@ -34,6 +34,15 @@ public:
 	// ---- Behaviour -----------------------------------------------------------------------
 
 	/**
+	 * Needs "Enable Scroll Animation". The scroll bar thumb jumps immediately to the position the list
+	 * is scrolling to, while the items glide there smoothly. Applies to dragging, the mouse wheel and
+	 * the arrow buttons; the arrows also grey out as soon as the target hits an end.
+	 * To get the same while dragging, turn off "Ignore Scroll Animation When Dragging".
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Scroll Arrows")
+	bool bScrollBarFollowsTarget = false;
+
+	/**
 	 * Show the up / down (left / right) arrow buttons. When off, this behaves like a regular list
 	 * view with all the other options still available (sidebar background and padding, always show,
 	 * ignore animation while dragging, ...) and the scroll bar fills the whole sidebar.
@@ -89,6 +98,17 @@ public:
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Scroll Arrows|Style")
 	FMargin SideBarPadding;
+
+	// ---- Sounds ----------------------------------------------------------------------------
+	// (Hover / press sounds of the arrow buttons live in the button styles, under "Button Sounds".)
+
+	/** Played when you grab the scroll bar thumb. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Scroll Arrows|Sounds")
+	FSlateSound ThumbDragStartSound;
+
+	/** Played when you let go of the scroll bar thumb. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Scroll Arrows|Sounds")
+	FSlateSound ThumbDragEndSound;
 
 	/**
 	 * Use the start button style (up / left) for the end button (down / right) too.

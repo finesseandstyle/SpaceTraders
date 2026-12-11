@@ -2,6 +2,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Sound/SlateSound.h"
 #include "Styling/ISlateStyle.h"
 #include "Styling/SlateTypes.h"
 #include "Styling/SlateWidgetStyleAsset.h" // SLATE_STYLE_ARGUMENT needs USlateWidgetStyleAsset to be complete
@@ -49,6 +50,16 @@ struct FScrollArrowBarSettings
 	 * Consumed by SScrollArrowListView, not by the bar itself.
 	 */
 	bool bIgnoreScrollAnimationWhileDragging = true;
+
+	/**
+	 * With scroll animation on, show the scroll bar thumb at the position the list is scrolling TO
+	 * (instantly) while the items glide there. Consumed by SScrollArrowListView.
+	 */
+	bool bScrollBarFollowsTarget = false;
+
+	/** Played when the scroll bar thumb starts / stops being dragged. */
+	FSlateSound ThumbDragStartSound;
+	FSlateSound ThumbDragEndSound;
 
 	/** Drawn behind the whole sidebar (arrows + scroll bar) whenever the sidebar is visible. */
 	FSlateBrush SideBarBackground;
@@ -101,6 +112,8 @@ public:
 	TSharedRef<SScrollBar> GetScrollBar() const { return ScrollBar.ToSharedRef(); }
 
 	void SetSettings(const FScrollArrowBarSettings& InSettings);
+
+	virtual void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override;
 
 private:
 	// Visibility / state bindings
@@ -163,6 +176,9 @@ private:
 	FButtonStyle EndSlateStyle;
 	FSlateBrush StartArrowBrush;
 	FSlateBrush EndArrowBrush;
+
+	// Thumb drag sounds
+	bool bWasDraggingThumb = false;
 
 	// Hold-to-repeat state
 	int32 HeldDirection = 0; // -1 = towards start, +1 = towards end, 0 = idle

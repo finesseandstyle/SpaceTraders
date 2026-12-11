@@ -38,9 +38,12 @@ FScrollArrowBarSettings UScrollArrowListView::MakeSlateSettings() const
 	Settings.bAlwaysShowScrollBar = bAlwaysShowScrollBar;
 	Settings.bDisableArrowsAtLimits = bDisableArrowsAtScrollLimits;
 	Settings.bIgnoreScrollAnimationWhileDragging = bIgnoreScrollAnimationWhenDragging;
+	Settings.bScrollBarFollowsTarget = bScrollBarFollowsTarget;
 	Settings.ClickScrollAmount = ClickScrollAmount;
 	Settings.HoldRepeatDelay = HoldRepeatDelay;
 	Settings.HoldScrollSpeed = HoldScrollSpeed;
+	Settings.ThumbDragStartSound = ThumbDragStartSound;
+	Settings.ThumbDragEndSound = ThumbDragEndSound;
 	Settings.SideBarBackground = SideBarBackground;
 	Settings.SideBarPadding = SideBarPadding;
 	Settings.StartButtonStyle = StartButtonStyle;

@@ -2,6 +2,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Sound/SlateSound.h"
 #include "Styling/SlateBrush.h"
 #include "ScrollArrowButtonStyle.generated.h"
 
@@ -40,6 +41,14 @@ struct FScrollArrowButtonStyle
 	/** Arrow button when it cannot scroll any further (or there is nothing to scroll). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Button Images")
 	FSlateBrush DisabledImage;
+
+	/** Played when the pointer enters the button (not played while the button is disabled). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Button Sounds")
+	FSlateSound HoveredSound;
+
+	/** Played when the button is pressed (once per press; not repeated while the button is held). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Button Sounds")
+	FSlateSound PressedSound;
 
 	/**
 	 * Size of the button along the scroll axis: its height in a vertical list, its width in a

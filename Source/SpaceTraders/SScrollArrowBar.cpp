@@ -1,6 +1,7 @@
 // SScrollArrowBar.cpp
 #include "SScrollArrowBar.h"
 
+#include "Framework/Application/SlateApplication.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Input/SButton.h"
@@ -236,6 +237,24 @@ void SScrollArrowBar::SetSettings(const FScrollArrowBarSettings& InSettings)
 	Invalidate(EInvalidateWidgetReason::Layout);
 }
 
+void SScrollArrowBar::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime)
+{
+	SCompoundWidget::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
+
+	// The scroll bar reports when its thumb is being dragged; play a sound on each edge.
+	const bool bDragging = ScrollBar->IsScrolling();
+	if (bDragging != bWasDraggingThumb)
+	{
+		bWasDraggingThumb = bDragging;
+
+		const FSlateSound& Sound = bDragging ? Settings.ThumbDragStartSound : Settings.ThumbDragEndSound;
+		if (Sound.GetResourceObject() != nullptr && FSlateApplication::IsInitialized())
+		{
+			FSlateApplication::Get().PlaySound(Sound);
+		}
+	}
+}
+
 void SScrollArrowBar::ApplyStyles()
 {
 	ChildSlot.SetPadding(Settings.SideBarPadding);
@@ -277,6 +296,10 @@ void SScrollArrowBar::ConfigureButton(const TSharedPtr<SButton>& Button, const T
 		.SetDisabled(ResolveBackground(Style.DisabledImage, Normal, DefaultDisabledSquare, InheritDisabledTint))
 		.SetNormalPadding(FMargin(0.0f))
 		.SetPressedPadding(FMargin(0.0f));
+
+	// SButton plays these itself on hover / press.
+	SlateStyle.HoveredSlateSound = Style.HoveredSound;
+	SlateStyle.PressedSlateSound = Style.PressedSound;
 
 	Button->SetButtonStyle(&SlateStyle);
 

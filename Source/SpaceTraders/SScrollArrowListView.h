@@ -64,6 +64,7 @@ public:
 	void SetArrowSettings(const FScrollArrowBarSettings& InSettings)
 	{
 		bIgnoreAnimationWhileDragging = InSettings.bIgnoreScrollAnimationWhileDragging;
+		bScrollBarFollowsTarget = InSettings.bScrollBarFollowsTarget;
 
 		if (ArrowBar.IsValid())
 		{
@@ -71,7 +72,48 @@ public:
 		}
 	}
 
+	virtual void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override
+	{
+		SListView<ItemType>::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
+
+		// The list has just pushed its *displayed* (animated) offset into the scroll bar. Replace it with
+		// the target offset so the thumb is already where the items are heading.
+		if (ShouldScrollBarFollowTarget())
+		{
+			PushTargetOffsetToScrollBar();
+		}
+	}
+
 private:
+	bool ShouldScrollBarFollowTarget() const
+	{
+		return bScrollBarFollowsTarget && this->bEnableAnimatedScrolling && ArrowBar.IsValid();
+	}
+
+	/** Thumb size as a fraction of the track, derived from the bar's own state. */
+	float GetThumbFraction() const
+	{
+		const TSharedRef<SScrollBar> Bar = ArrowBar->GetScrollBar();
+		return FMath::Clamp(1.0f - Bar->DistanceFromTop() - Bar->DistanceFromBottom(), 0.0f, 1.0f);
+	}
+
+	void PushTargetOffsetToScrollBar()
+	{
+		const TSharedRef<SScrollBar> Bar = ArrowBar->GetScrollBar();
+		const int32 NumItems = this->GetNumItemsBeingObserved();
+		if (NumItems <= 0 || !Bar->IsNeeded())
+		{
+			return;
+		}
+
+		const float Thumb = GetThumbFraction();
+		const float MaxOffsetFraction = FMath::Max(0.0f, 1.0f - Thumb);
+		const float TargetFraction = FMath::Clamp(
+			static_cast<float>(this->GetTargetScrollOffset() / static_cast<double>(NumItems)), 0.0f, MaxOffsetFraction);
+
+		Bar->SetState(TargetFraction, Thumb);
+	}
+
 	/** User dragged the scroll bar thumb. */
 	void HandleScrollBarDragged(float InScrollOffsetFraction)
 	{
@@ -89,10 +131,22 @@ private:
 	/** Offsets are in items, same unit as SetScrollOffset / GetScrollOffset. The list clamps the far end. */
 	void HandleArrowScroll(float DeltaInItems)
 	{
+		if (ShouldScrollBarFollowTarget())
+		{
+			// Build on where the list is heading, not on where the animation currently is, so a held
+			// button runs ahead of the items at the configured speed. The far end is clamped here
+			// because the target (unlike the displayed offset) could otherwise run past the end.
+			const double Target = this->GetTargetScrollOffset() + static_cast<double>(DeltaInItems);
+			const double MaxOffset = FMath::Max(0.0, (1.0 - GetThumbFraction()) * static_cast<double>(this->GetNumItemsBeingObserved()));
+			this->SetScrollOffset(static_cast<float>(FMath::Clamp(Target, 0.0, MaxOffset)));
+			return;
+		}
+
 		const float NewOffset = FMath::Max(0.0f, this->GetScrollOffset() + DeltaInItems);
 		this->SetScrollOffset(NewOffset);
 	}
 
 	TSharedPtr<SScrollArrowBar> ArrowBar;
 	bool bIgnoreAnimationWhileDragging = true;
+	bool bScrollBarFollowsTarget = false;
 };

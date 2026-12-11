@@ -277,6 +277,10 @@ class UOnHitEffect : UObject //not sure if it should extend uobject
 }
 
 //Modifiable stats like MaxHealth, MaxShieldPoints, MaxDamage, WeaponRange, RadarRange, ShipSpeed
+class UItemTradeContainer : UItemFragment
+{
+    UPROPERTY() TArray<FTradeGoodStack> TradeStack;
+}
 
 struct FStatAttribute
 {

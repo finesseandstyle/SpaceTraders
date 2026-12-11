@@ -329,4 +329,21 @@ namespace GameLogic
         float DistanceSquared = Distance * Distance;
         return Source.DistSquared2D(Target) <= DistanceSquared;
     }
+
+    UFUNCTION()
+    float GetItemMass(FGameItem Item)
+    {
+        if (Item.ItemDefinition == nullptr)
+            return 0.0;
+
+        return Item.ItemDefinition.IsStackable ? (Item.Mass * Item.ItemDefinition.WeightMultiplier) : float(Item.Mass);
+    }
+
+    UFUNCTION()
+    TArray<FTradeGoodStack> GetTradeStacksFromItem(FGameItem Item)
+    {
+        auto Container = Cast<UItemTradeContainer>(UGameUtility::GetItemFragment(Item.Fragments, UItemTradeContainer));
+
+        return Container.TradeStack;
+    }
 }
