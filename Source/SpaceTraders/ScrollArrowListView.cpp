@@ -1,6 +1,9 @@
 // ScrollArrowListView.cpp
 #include "ScrollArrowListView.h"
 
+#include "Framework/Application/SlateApplication.h"
+#include "HAL/PlatformTime.h"
+
 UScrollArrowListView::UScrollArrowListView(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
@@ -10,6 +13,12 @@ UScrollArrowListView::UScrollArrowListView(const FObjectInitializer& ObjectIniti
 
 TSharedRef<STableViewBase> UScrollArrowListView::RebuildListWidget()
 {
+	// Item based scroll position, reported whenever the displayed offset changes (any input method).
+	// (Native event; BP_OnListViewScrolled is a protected Blueprint-only property.)
+	OnListViewScrolled().RemoveAll(this);
+	OnListViewScrolled().AddUObject(this, &UScrollArrowListView::HandleListViewScrolled);
+	LastScrollSoundItemIndex = INDEX_NONE;
+
 	// ConstructListView<> is UListView's hook for custom SListView subclasses; it wires up all the
 	// usual UMG list behaviour (entry generation, selection, drag & drop, ...) onto our widget.
 	TSharedRef<SScrollArrowListView<UObject*>> NewListView = ConstructListView<SScrollArrowListView>();
@@ -17,6 +26,39 @@ TSharedRef<STableViewBase> UScrollArrowListView::RebuildListWidget()
 
 	ApplyArrowSettings();
 	return NewListView;
+}
+
+void UScrollArrowListView::HandleListViewScrolled(float ItemOffset, float DistanceRemaining)
+{
+	const int32 ItemIndex = FMath::FloorToInt(ItemOffset);
+
+	// The first report only records where we are, so filling / opening the list is silent.
+	if (LastScrollSoundItemIndex == INDEX_NONE)
+	{
+		LastScrollSoundItemIndex = ItemIndex;
+		return;
+	}
+
+	// Still within the same item: nothing was passed.
+	if (ItemIndex == LastScrollSoundItemIndex)
+	{
+		return;
+	}
+	LastScrollSoundItemIndex = ItemIndex;
+
+	if (IsDesignTime() || ScrollTickSound.GetResourceObject() == nullptr || !FSlateApplication::IsInitialized())
+	{
+		return;
+	}
+
+	const double Now = FPlatformTime::Seconds();
+	if (Now - LastScrollSoundTime < static_cast<double>(ScrollTickMinInterval))
+	{
+		return;
+	}
+	LastScrollSoundTime = Now;
+
+	FSlateApplication::Get().PlaySound(ScrollTickSound);
 }
 
 void UScrollArrowListView::SynchronizeProperties()

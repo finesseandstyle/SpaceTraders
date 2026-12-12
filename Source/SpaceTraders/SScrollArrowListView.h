@@ -26,7 +26,8 @@ public:
 			.ScrollBarStyle(InArgs._ScrollBarStyle)        // the list's own "Scroll Bar Style"
 			.ScrollBarPadding(InArgs._ScrollBarPadding)    // the list's own scroll bar padding
 			.ScrollbarVisibility(InArgs._ScrollbarVisibility)
-			.OnScroll(this, &SScrollArrowListView::HandleArrowScroll);
+			.OnScroll(this, &SScrollArrowListView::HandleArrowScroll)
+			.OnThumbDrag(this, &SScrollArrowListView::HandleThumbDrag);
 
 		// Hand our scroll bar to the list; it will drive the thumb and react to dragging.
 		typename SListView<ItemType>::FArguments ListArgs(InArgs);
@@ -112,6 +113,18 @@ private:
 			static_cast<float>(this->GetTargetScrollOffset() / static_cast<double>(NumItems)), 0.0f, MaxOffsetFraction);
 
 		Bar->SetState(TargetFraction, Thumb);
+	}
+
+	/** Thumb grabbed / released. */
+	void HandleThumbDrag(bool bDragging)
+	{
+		// Grabbing the thumb while the items are still gliding towards an earlier target cancels that glide:
+		// the items jump to where the thumb already is, so the drag starts from a calm state.
+		if (bDragging && ShouldScrollBarFollowTarget())
+		{
+			this->CurrentScrollOffset = this->GetTargetScrollOffset();
+			this->RequestLayoutRefresh();
+		}
 	}
 
 	/** User dragged the scroll bar thumb. */

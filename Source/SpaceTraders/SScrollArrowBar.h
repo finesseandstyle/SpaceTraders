@@ -7,6 +7,7 @@
 #include "Styling/SlateTypes.h"
 #include "Styling/SlateWidgetStyleAsset.h" // SLATE_STYLE_ARGUMENT needs USlateWidgetStyleAsset to be complete
 #include "Types/SlateEnums.h"
+#include "Widgets/Layout/SScrollBar.h"
 #include "Widgets/DeclarativeSyntaxSupport.h"
 #include "Widgets/SCompoundWidget.h"
 #include "ScrollArrowButtonStyle.h"
@@ -16,7 +17,6 @@ class SBorder;
 class SBox;
 class SButton;
 class SImage;
-class SScrollBar;
 
 /** Plain-C++ mirror of everything the designer can configure; pushed into the Slate widget. */
 struct FScrollArrowBarSettings
@@ -74,6 +74,29 @@ struct FScrollArrowBarSettings
 /** Asks the list to scroll by a (signed) number of items. */
 DECLARE_DELEGATE_OneParam(FOnScrollArrowScroll, float /*DeltaInItems*/);
 
+/** Called when the scroll bar thumb is grabbed (true) or released (false). */
+DECLARE_DELEGATE_OneParam(FOnScrollArrowThumbDrag, bool /*bDragging*/);
+
+/**
+ * SScrollBar that reports thumb grabs / releases from its own mouse events, so nobody has to poll
+ * IsScrolling() every frame.
+ */
+class SScrollArrowScrollBar : public SScrollBar
+{
+public:
+	void SetOnThumbDragChanged(const FOnScrollArrowThumbDrag& InDelegate) { OnThumbDragChanged = InDelegate; }
+
+	virtual FReply OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
+	virtual FReply OnMouseButtonUp(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
+	virtual void OnMouseCaptureLost(const FCaptureLostEvent& CaptureLostEvent) override;
+
+private:
+	void RefreshDragState();
+
+	FOnScrollArrowThumbDrag OnThumbDragChanged;
+	bool bWasDragging = false;
+};
+
 /**
  * The "sidebar": [Start arrow] [ SScrollBar ] [End arrow]  (stacked vertically, or side by side
  * when horizontal), on top of an optional background brush and inside an optional padding.
@@ -104,6 +127,8 @@ public:
 		/** The list's own "Scrollbar Visibility" setting (Collapsed / Hidden hides the whole bar). */
 		SLATE_ATTRIBUTE(EVisibility, ScrollbarVisibility)
 		SLATE_EVENT(FOnScrollArrowScroll, OnScroll)
+		/** Thumb grabbed / released (also plays the thumb drag sounds). */
+		SLATE_EVENT(FOnScrollArrowThumbDrag, OnThumbDrag)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);
@@ -113,7 +138,6 @@ public:
 
 	void SetSettings(const FScrollArrowBarSettings& InSettings);
 
-	virtual void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override;
 
 private:
 	// Visibility / state bindings
@@ -160,7 +184,8 @@ private:
 	FScrollArrowBarSettings Settings;
 
 	TSharedPtr<SBorder> BackgroundBorder;
-	TSharedPtr<SScrollBar> ScrollBar;
+	TSharedPtr<SScrollArrowScrollBar> ScrollBar;
+	FOnScrollArrowThumbDrag OnThumbDrag;
 
 	TSharedPtr<SButton> StartButton;
 	TSharedPtr<SButton> EndButton;
@@ -177,8 +202,7 @@ private:
 	FSlateBrush StartArrowBrush;
 	FSlateBrush EndArrowBrush;
 
-	// Thumb drag sounds
-	bool bWasDraggingThumb = false;
+	void HandleThumbDragChanged(bool bDragging);
 
 	// Hold-to-repeat state
 	int32 HeldDirection = 0; // -1 = towards start, +1 = towards end, 0 = idle

@@ -72,20 +72,61 @@ namespace
 	}
 }
 
+// ---------------------------------------------------------------------------------------------
+// SScrollArrowScrollBar
+// ---------------------------------------------------------------------------------------------
+
+FReply SScrollArrowScrollBar::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	const FReply Reply = SScrollBar::OnMouseButtonDown(MyGeometry, MouseEvent);
+	RefreshDragState();
+	return Reply;
+}
+
+FReply SScrollArrowScrollBar::OnMouseButtonUp(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	const FReply Reply = SScrollBar::OnMouseButtonUp(MyGeometry, MouseEvent);
+	RefreshDragState();
+	return Reply;
+}
+
+void SScrollArrowScrollBar::OnMouseCaptureLost(const FCaptureLostEvent& CaptureLostEvent)
+{
+	SScrollBar::OnMouseCaptureLost(CaptureLostEvent);
+	RefreshDragState();
+}
+
+void SScrollArrowScrollBar::RefreshDragState()
+{
+	const bool bDragging = IsScrolling();
+	if (bDragging != bWasDragging)
+	{
+		bWasDragging = bDragging;
+		OnThumbDragChanged.ExecuteIfBound(bDragging);
+	}
+}
+
+// ---------------------------------------------------------------------------------------------
+// SScrollArrowBar
+// ---------------------------------------------------------------------------------------------
+
 void SScrollArrowBar::Construct(const FArguments& InArgs)
 {
 	Orientation = InArgs._Orientation;
 	OnScroll = InArgs._OnScroll;
+	OnThumbDrag = InArgs._OnThumbDrag;
 	UserScrollbarVisibility = InArgs._ScrollbarVisibility;
 
 	BarStyle = InArgs._ScrollBarStyle
 		? InArgs._ScrollBarStyle
 		: &FCoreStyle::Get().GetWidgetStyle<FScrollBarStyle>("Scrollbar");
 
-	SAssignNew(ScrollBar, SScrollBar)
+	SAssignNew(ScrollBar, SScrollArrowScrollBar)
 		.Style(BarStyle)
 		.Orientation(Orientation)
 		.Padding(InArgs._ScrollBarPadding);
+
+	ScrollBar->SetOnThumbDragChanged(FOnScrollArrowThumbDrag::CreateSP(this, &SScrollArrowBar::HandleThumbDragChanged));
 
 	const TSharedRef<SWidget> StartWidget = MakeArrowButton(/*bIsEnd*/ false);
 	const TSharedRef<SWidget> EndWidget = MakeArrowButton(/*bIsEnd*/ true);
@@ -237,22 +278,15 @@ void SScrollArrowBar::SetSettings(const FScrollArrowBarSettings& InSettings)
 	Invalidate(EInvalidateWidgetReason::Layout);
 }
 
-void SScrollArrowBar::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime)
+void SScrollArrowBar::HandleThumbDragChanged(bool bDragging)
 {
-	SCompoundWidget::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
-
-	// The scroll bar reports when its thumb is being dragged; play a sound on each edge.
-	const bool bDragging = ScrollBar->IsScrolling();
-	if (bDragging != bWasDraggingThumb)
+	const FSlateSound& Sound = bDragging ? Settings.ThumbDragStartSound : Settings.ThumbDragEndSound;
+	if (Sound.GetResourceObject() != nullptr && FSlateApplication::IsInitialized())
 	{
-		bWasDraggingThumb = bDragging;
-
-		const FSlateSound& Sound = bDragging ? Settings.ThumbDragStartSound : Settings.ThumbDragEndSound;
-		if (Sound.GetResourceObject() != nullptr && FSlateApplication::IsInitialized())
-		{
-			FSlateApplication::Get().PlaySound(Sound);
-		}
+		FSlateApplication::Get().PlaySound(Sound);
 	}
+
+	OnThumbDrag.ExecuteIfBound(bDragging);
 }
 
 void SScrollArrowBar::ApplyStyles()

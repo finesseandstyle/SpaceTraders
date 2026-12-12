@@ -102,6 +102,18 @@ public:
 	// ---- Sounds ----------------------------------------------------------------------------
 	// (Hover / press sounds of the arrow buttons live in the button styles, under "Button Sounds".)
 
+	/**
+	 * Played whenever the list scrolls past an item (by arrow buttons, thumb drag, right-click drag,
+	 * mouse wheel, ...). It is driven by the scroll position measured in items, so taller items
+	 * produce fewer sounds at the same scrolling speed. Nothing plays while the list is first filled.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Scroll Arrows|Sounds")
+	FSlateSound ScrollTickSound;
+
+	/** Minimum seconds between two scroll sounds, so fast scrolling does not machine-gun the sound. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Scroll Arrows|Sounds", meta = (ClampMin = "0.0", UIMin = "0.0"))
+	float ScrollTickMinInterval = 0.05f;
+
 	/** Played when you grab the scroll bar thumb. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Scroll Arrows|Sounds")
 	FSlateSound ThumbDragStartSound;
@@ -160,6 +172,12 @@ protected:
 	//~ End UListViewBase Interface
 
 private:
+	/** Bound to the list's native scrolled event (item based offset). */
+	void HandleListViewScrolled(float ItemOffset, float DistanceRemaining);
+
+	int32 LastScrollSoundItemIndex = INDEX_NONE;
+	double LastScrollSoundTime = 0.0;
+
 	FScrollArrowBarSettings MakeSlateSettings() const;
 	void ApplyArrowSettings();
 
