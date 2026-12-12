@@ -62,6 +62,20 @@ public:
 		}
 	}
 
+	/**
+	 * Largest offset (in items) the list can really be scrolled to; 0 when nothing can scroll.
+	 * Derived from the same scroll bar state that enables / disables the arrow buttons, and valid
+	 * whether or not the arrow buttons are shown.
+	 */
+	double GetMaxScrollOffsetInItems() const
+	{
+		if (!ArrowBar.IsValid() || !ArrowBar->GetScrollBar()->IsNeeded())
+		{
+			return 0.0;
+		}
+		return FMath::Max(0.0, (1.0 - GetThumbFraction()) * static_cast<double>(this->GetNumItemsBeingObserved()));
+	}
+
 	void SetArrowSettings(const FScrollArrowBarSettings& InSettings)
 	{
 		bIgnoreAnimationWhileDragging = InSettings.bIgnoreScrollAnimationWhileDragging;
@@ -75,6 +89,14 @@ public:
 
 	virtual void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override
 	{
+		// While the thumb is held (and "ignore animation" is on) the list must be drawn exactly at the
+		// dragged position. Snapping right before the list's own tick guarantees it never interpolates,
+		// whatever order the input events arrived in.
+		if (bThumbHeld && ShouldSnapWhileDragging())
+		{
+			SnapDisplayedOffsetToTarget();
+		}
+
 		SListView<ItemType>::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
 
 		// The list has just pushed its *displayed* (animated) offset into the scroll bar. Replace it with
@@ -115,35 +137,73 @@ private:
 		Bar->SetState(TargetFraction, Thumb);
 	}
 
+	bool ShouldSnapWhileDragging() const
+	{
+		return bIgnoreAnimationWhileDragging && this->bEnableAnimatedScrolling && ArrowBar.IsValid();
+	}
+
+	/**
+	 * Makes the displayed offset equal to the target, cancelling any running animation.
+	 * The target is clamped to the real scroll range first: dragging the thumb past the end can ask for an
+	 * offset beyond it, and showing that for a frame before the list clamps it back makes the position
+	 * (and the scroll sound, which counts items passed) flip back and forth at the ends.
+	 */
+	void SnapDisplayedOffsetToTarget()
+	{
+		double Target = this->GetTargetScrollOffset();
+
+		if (ArrowBar->GetScrollBar()->IsNeeded())
+		{
+			const double MaxOffset = FMath::Max(0.0, (1.0 - GetThumbFraction()) * static_cast<double>(this->GetNumItemsBeingObserved()));
+			Target = FMath::Clamp(Target, 0.0, MaxOffset);
+		}
+
+		this->CurrentScrollOffset = Target;
+		this->RequestLayoutRefresh();
+	}
+
 	/** Thumb grabbed / released. */
 	void HandleThumbDrag(bool bDragging)
 	{
+		bThumbHeld = bDragging;
+
+		// Right-click drag scrolling keeps coasting after release (inertia). Grabbing the thumb takes over:
+		// stop the coasting, otherwise it keeps pushing the list while the thumb is being dragged.
+		if (bDragging)
+		{
+			this->EndInertialScrolling(true);
+		}
+
 		// Grabbing the thumb while the items are still gliding towards an earlier target cancels that glide:
 		// the items jump to where the thumb already is, so the drag starts from a calm state.
 		if (bDragging && ShouldScrollBarFollowTarget())
 		{
-			this->CurrentScrollOffset = this->GetTargetScrollOffset();
-			this->RequestLayoutRefresh();
+			SnapDisplayedOffsetToTarget();
 		}
 	}
 
 	/** User dragged the scroll bar thumb. */
 	void HandleScrollBarDragged(float InScrollOffsetFraction)
 	{
+		// The thumb is in charge now; make sure no coasting from an earlier right-click drag fights it.
+		this->EndInertialScrolling(true);
+
 		// Regular list behaviour: sets the desired scroll offset.
 		this->ScrollBar_OnUserScrolled(InScrollOffsetFraction);
 
-		if (bIgnoreAnimationWhileDragging && this->bEnableAnimatedScrolling)
+		if (ShouldSnapWhileDragging())
 		{
 			// Skip the interpolation: show the dragged position right away, so the list stays glued to the thumb.
-			this->CurrentScrollOffset = this->GetTargetScrollOffset();
-			this->RequestLayoutRefresh();
+			SnapDisplayedOffsetToTarget();
 		}
 	}
 
 	/** Offsets are in items, same unit as SetScrollOffset / GetScrollOffset. The list clamps the far end. */
 	void HandleArrowScroll(float DeltaInItems)
 	{
+		// Same for the arrow buttons: they take over from any coasting.
+		this->EndInertialScrolling(true);
+
 		if (ShouldScrollBarFollowTarget())
 		{
 			// Build on where the list is heading, not on where the animation currently is, so a held
@@ -162,4 +222,5 @@ private:
 	TSharedPtr<SScrollArrowBar> ArrowBar;
 	bool bIgnoreAnimationWhileDragging = true;
 	bool bScrollBarFollowsTarget = false;
+	bool bThumbHeld = false;
 };

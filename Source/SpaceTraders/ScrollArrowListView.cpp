@@ -30,7 +30,21 @@ TSharedRef<STableViewBase> UScrollArrowListView::RebuildListWidget()
 
 void UScrollArrowListView::HandleListViewScrolled(float ItemOffset, float DistanceRemaining)
 {
-	const int32 ItemIndex = FMath::FloorToInt(ItemOffset);
+	// Only movement inside the real scroll range counts as "passing items". Anything beyond either end
+	// (overscroll, the thumb pushed past the end, springing back) is clamped away, so at the ends the
+	// index cannot flip back and forth. This is the same range that enables / disables the arrow
+	// buttons, so it also works with the arrow buttons turned off.
+	float ClampedOffset = FMath::Max(0.0f, ItemOffset);
+	if (const TSharedPtr<SScrollArrowListView<UObject*>> ArrowList = MyArrowListView.Pin())
+	{
+		ClampedOffset = FMath::Min(ClampedOffset, static_cast<float>(ArrowList->GetMaxScrollOffsetInItems()));
+	}
+	else if (DistanceRemaining < 0.0f)
+	{
+		ClampedOffset = FMath::Max(0.0f, ClampedOffset + DistanceRemaining);
+	}
+
+	const int32 ItemIndex = FMath::FloorToInt(ClampedOffset);
 
 	// The first report only records where we are, so filling / opening the list is silent.
 	if (LastScrollSoundItemIndex == INDEX_NONE)
