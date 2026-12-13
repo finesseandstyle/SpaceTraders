@@ -18,6 +18,7 @@ class SBox;
 class SButton;
 class SImage;
 
+
 /** Plain-C++ mirror of everything the designer can configure; pushed into the Slate widget. */
 struct FScrollArrowBarSettings
 {
@@ -43,13 +44,6 @@ struct FScrollArrowBarSettings
 
 	/** Items per second scrolled while the button is held past the repeat delay. */
 	float HoldScrollSpeed = 12.0f;
-
-	/**
-	 * While the scroll bar thumb is being dragged, jump straight to the dragged position instead of
-	 * interpolating (only matters when the list has "Enable Scroll Animation" on).
-	 * Consumed by SScrollArrowListView, not by the bar itself.
-	 */
-	bool bIgnoreScrollAnimationWhileDragging = true;
 
 	/**
 	 * With scroll animation on, show the scroll bar thumb at the position the list is scrolling TO

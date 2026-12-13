@@ -11,12 +11,9 @@ UScrollArrowListView::UScrollArrowListView(const FObjectInitializer& ObjectIniti
 	SideBarBackground.DrawAs = ESlateBrushDrawType::NoDrawType;
 }
 
+
 TSharedRef<STableViewBase> UScrollArrowListView::RebuildListWidget()
 {
-	// Item based scroll position, reported whenever the displayed offset changes (any input method).
-	// (Native event; BP_OnListViewScrolled is a protected Blueprint-only property.)
-	OnListViewScrolled().RemoveAll(this);
-	OnListViewScrolled().AddUObject(this, &UScrollArrowListView::HandleListViewScrolled);
 	LastScrollSoundItemIndex = INDEX_NONE;
 
 	// ConstructListView<> is UListView's hook for custom SListView subclasses; it wires up all the
@@ -24,11 +21,16 @@ TSharedRef<STableViewBase> UScrollArrowListView::RebuildListWidget()
 	TSharedRef<SScrollArrowListView<UObject*>> NewListView = ConstructListView<SScrollArrowListView>();
 	MyArrowListView = NewListView;
 
+	// Item based scroll position, reported whenever the displayed offset changes (any input method,
+	// including every step of a scroll animation).
+	NewListView->SetOnDisplayedOffsetChanged(
+		FOnScrollArrowOffsetChanged::CreateUObject(this, &UScrollArrowListView::HandleScrollPositionChanged));
+
 	ApplyArrowSettings();
 	return NewListView;
 }
 
-void UScrollArrowListView::HandleListViewScrolled(float ItemOffset, float DistanceRemaining)
+void UScrollArrowListView::HandleScrollPositionChanged(float ItemOffset)
 {
 	// Only movement inside the real scroll range counts as "passing items". Anything beyond either end
 	// (overscroll, the thumb pushed past the end, springing back) is clamped away, so at the ends the
@@ -38,10 +40,6 @@ void UScrollArrowListView::HandleListViewScrolled(float ItemOffset, float Distan
 	if (const TSharedPtr<SScrollArrowListView<UObject*>> ArrowList = MyArrowListView.Pin())
 	{
 		ClampedOffset = FMath::Min(ClampedOffset, static_cast<float>(ArrowList->GetMaxScrollOffsetInItems()));
-	}
-	else if (DistanceRemaining < 0.0f)
-	{
-		ClampedOffset = FMath::Max(0.0f, ClampedOffset + DistanceRemaining);
 	}
 
 	const int32 ItemIndex = FMath::FloorToInt(ClampedOffset);
@@ -93,7 +91,6 @@ FScrollArrowBarSettings UScrollArrowListView::MakeSlateSettings() const
 	Settings.bShowArrowButtons = bShowArrowButtons;
 	Settings.bAlwaysShowScrollBar = bAlwaysShowScrollBar;
 	Settings.bDisableArrowsAtLimits = bDisableArrowsAtScrollLimits;
-	Settings.bIgnoreScrollAnimationWhileDragging = bIgnoreScrollAnimationWhenDragging;
 	Settings.bScrollBarFollowsTarget = bScrollBarFollowsTarget;
 	Settings.ClickScrollAmount = ClickScrollAmount;
 	Settings.HoldRepeatDelay = HoldRepeatDelay;

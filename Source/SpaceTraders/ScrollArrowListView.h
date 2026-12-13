@@ -7,6 +7,7 @@
 #include "SScrollArrowListView.h"
 #include "ScrollArrowListView.generated.h"
 
+
 /**
  * A ListView whose scroll bar has an arrow button at each end.
  *
@@ -36,8 +37,9 @@ public:
 	/**
 	 * Needs "Enable Scroll Animation". The scroll bar thumb jumps immediately to the position the list
 	 * is scrolling to, while the items glide there smoothly. Applies to dragging, the mouse wheel and
-	 * the arrow buttons; the arrows also grey out as soon as the target hits an end.
-	 * To get the same while dragging, turn off "Ignore Scroll Animation When Dragging".
+	 * the arrow buttons; the arrows also grey out as soon as the target hits an end. While dragging
+	 * the thumb stays under the mouse and the items glide after it. Grabbing the thumb cancels any
+	 * glide that is still running.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Scroll Arrows")
 	bool bScrollBarFollowsTarget = false;
@@ -45,7 +47,7 @@ public:
 	/**
 	 * Show the up / down (left / right) arrow buttons. When off, this behaves like a regular list
 	 * view with all the other options still available (sidebar background and padding, always show,
-	 * ignore animation while dragging, ...) and the scroll bar fills the whole sidebar.
+	 * scroll bar follows target, ...) and the scroll bar fills the whole sidebar.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Scroll Arrows")
 	bool bShowArrowButtons = true;
@@ -56,14 +58,6 @@ public:
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Scroll Arrows")
 	bool bAlwaysShowScrollBar = false;
-
-	/**
-	 * When "Enable Scroll Animation" is on, dragging the scroll bar thumb normally lags behind the
-	 * mouse because the list interpolates towards the new position. With this on, dragging jumps
-	 * straight to the dragged position; arrow buttons, mouse wheel etc. still animate.
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Scroll Arrows")
-	bool bIgnoreScrollAnimationWhenDragging = true;
 
 	/** Grey out an arrow button once its end of the list has been reached. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Scroll Arrows")
@@ -172,8 +166,8 @@ protected:
 	//~ End UListViewBase Interface
 
 private:
-	/** Bound to the list's native scrolled event (item based offset). */
-	void HandleListViewScrolled(float ItemOffset, float DistanceRemaining);
+	/** Called by the Slate list whenever its displayed scroll offset (in items) changes. */
+	void HandleScrollPositionChanged(float ItemOffset);
 
 	int32 LastScrollSoundItemIndex = INDEX_NONE;
 	double LastScrollSoundTime = 0.0;

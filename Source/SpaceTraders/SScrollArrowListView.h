@@ -7,6 +7,10 @@
 #include "Widgets/Views/SListView.h"
 #include "SScrollArrowBar.h"
 
+/** Reports the list's displayed scroll offset (in items) whenever it changes. */
+DECLARE_DELEGATE_OneParam(FOnScrollArrowOffsetChanged, float /*ItemOffset*/);
+
+
 /**
  * SListView that swaps its built-in scroll bar for an SScrollArrowBar (scroll bar + two arrow buttons).
  *
@@ -76,9 +80,15 @@ public:
 		return FMath::Max(0.0, (1.0 - GetThumbFraction()) * static_cast<double>(this->GetNumItemsBeingObserved()));
 	}
 
+	/** Called from Tick, but only when the displayed offset actually changed (scrolling, animation steps, ...). */
+	void SetOnDisplayedOffsetChanged(const FOnScrollArrowOffsetChanged& InDelegate)
+	{
+		OnDisplayedOffsetChanged = InDelegate;
+		LastReportedOffset = TNumericLimits<double>::Lowest(); // report the current position again
+	}
+
 	void SetArrowSettings(const FScrollArrowBarSettings& InSettings)
 	{
-		bIgnoreAnimationWhileDragging = InSettings.bIgnoreScrollAnimationWhileDragging;
 		bScrollBarFollowsTarget = InSettings.bScrollBarFollowsTarget;
 
 		if (ArrowBar.IsValid())
@@ -89,14 +99,6 @@ public:
 
 	virtual void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override
 	{
-		// While the thumb is held (and "ignore animation" is on) the list must be drawn exactly at the
-		// dragged position. Snapping right before the list's own tick guarantees it never interpolates,
-		// whatever order the input events arrived in.
-		if (bThumbHeld && ShouldSnapWhileDragging())
-		{
-			SnapDisplayedOffsetToTarget();
-		}
-
 		SListView<ItemType>::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
 
 		// The list has just pushed its *displayed* (animated) offset into the scroll bar. Replace it with
@@ -104,6 +106,14 @@ public:
 		if (ShouldScrollBarFollowTarget())
 		{
 			PushTargetOffsetToScrollBar();
+		}
+
+		// Let the owner know when the displayed position moved. This is a single compare per tick and is
+		// the one place that sees every kind of movement, including each step of a scroll animation.
+		if (OnDisplayedOffsetChanged.IsBound() && !FMath::IsNearlyEqual(this->CurrentScrollOffset, LastReportedOffset))
+		{
+			LastReportedOffset = this->CurrentScrollOffset;
+			OnDisplayedOffsetChanged.Execute(static_cast<float>(LastReportedOffset));
 		}
 	}
 
@@ -137,11 +147,6 @@ private:
 		Bar->SetState(TargetFraction, Thumb);
 	}
 
-	bool ShouldSnapWhileDragging() const
-	{
-		return bIgnoreAnimationWhileDragging && this->bEnableAnimatedScrolling && ArrowBar.IsValid();
-	}
-
 	/**
 	 * Makes the displayed offset equal to the target, cancelling any running animation.
 	 * The target is clamped to the real scroll range first: dragging the thumb past the end can ask for an
@@ -165,8 +170,6 @@ private:
 	/** Thumb grabbed / released. */
 	void HandleThumbDrag(bool bDragging)
 	{
-		bThumbHeld = bDragging;
-
 		// Right-click drag scrolling keeps coasting after release (inertia). Grabbing the thumb takes over:
 		// stop the coasting, otherwise it keeps pushing the list while the thumb is being dragged.
 		if (bDragging)
@@ -190,12 +193,6 @@ private:
 
 		// Regular list behaviour: sets the desired scroll offset.
 		this->ScrollBar_OnUserScrolled(InScrollOffsetFraction);
-
-		if (ShouldSnapWhileDragging())
-		{
-			// Skip the interpolation: show the dragged position right away, so the list stays glued to the thumb.
-			SnapDisplayedOffsetToTarget();
-		}
 	}
 
 	/** Offsets are in items, same unit as SetScrollOffset / GetScrollOffset. The list clamps the far end. */
@@ -220,7 +217,8 @@ private:
 	}
 
 	TSharedPtr<SScrollArrowBar> ArrowBar;
-	bool bIgnoreAnimationWhileDragging = true;
 	bool bScrollBarFollowsTarget = false;
-	bool bThumbHeld = false;
+
+	FOnScrollArrowOffsetChanged OnDisplayedOffsetChanged;
+	double LastReportedOffset = TNumericLimits<double>::Lowest();
 };
