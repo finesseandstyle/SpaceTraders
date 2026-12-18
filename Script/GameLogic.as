@@ -342,7 +342,7 @@ namespace GameLogic
     UFUNCTION()
     TArray<FTradeGoodStack> GetTradeStacksFromItem(FGameItem Item)
     {
-        auto Container = Cast<UItemTradeContainer>(UGameUtility::GetItemFragment(Item.Fragments, UItemTradeContainer));
+        UItemTradeContainer Container = Cast<UItemTradeContainer>(UGameUtility::GetItemFragment(Item.Fragments, UItemTradeContainer));
 
         return Container.TradeStack;
     }

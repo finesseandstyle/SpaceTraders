@@ -413,6 +413,9 @@ class UTurnBasedMovementComponent : UActorComponent
     UFUNCTION()
     bool SetPath(FVector DestinationLocation, FVector &out AdjustedLocation, int32 &out Distance, int32 &out Days)
     {
+
+        if (CurrentSpeed <= 0.0) return false;
+        
         AdjustedLocation = FVector::ZeroVector;
         Distance = 0;
         Days = 0;
@@ -515,8 +518,15 @@ class UTurnBasedMovementComponent : UActorComponent
     }
 
     UFUNCTION()
-    bool  UpdateSpeed(float ShipSpeedStat, FVector&out AdjustedLocation, int&out Distance, int&out Days)
+    bool UpdateSpeed(float ShipSpeedStat, FVector&out AdjustedLocation, int&out Distance, int&out Days)
     {
+        if (ShipSpeedStat <= 0.0)
+        {
+            CancelPath();
+            CurrentSpeed = 0.0;
+            return false;
+        }
+
         CurrentSpeed = ShipSpeedStat * 10; //Max Speed Stat is the ShipState's Stat, 
         //Note cannot be set to 0 otherwise clicking a new path crashes the script
 
@@ -542,6 +552,8 @@ class UTurnBasedMovementComponent : UActorComponent
     UFUNCTION()
     void UpdateCheckpoints()
     {
+        if (CurrentSpeed <= 0.0) return;
+
         float PathLength = PathSpline.SplineLength;
         
         StartDistance = 0.0;

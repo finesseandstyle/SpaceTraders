@@ -28,6 +28,7 @@ struct FTractorBeamProperties
 
 struct FComputedWeaponStats
 {
+    UPROPERTY() float MinDamage = 0.0;
     UPROPERTY() float MaxDamage = 1.0;
     UPROPERTY() float Range = 250.0;
     UPROPERTY() float Initiative = 10.0;
@@ -121,6 +122,7 @@ class UShipStateComponent : UActorComponent
     //Swapping hulls will reset your HP to the item's durability, so it doesn't need to be here
     UPROPERTY() float CurrentShieldPoints = 0.0;
     UPROPERTY() float CurrentHeat = 0.0;
+    UPROPERTY() float AvailableCargoSpace = 0.0;
 
     UPROPERTY() FShipHullDestroyed OnHullDestroyed;
     UPROPERTY() FShipOverheated OnOverheated;
@@ -135,7 +137,7 @@ class UShipStateComponent : UActorComponent
     UFUNCTION(BlueprintOverride)
     void BeginPlay()
     {
-        EquipmentSlots.Add(GameplayTags::SpaceShip_Equipment_Hull, FGameItem());
+        //EquipmentSlots.Add(GameplayTags::SpaceShip_Equipment_Hull, FGameItem());
         for (int32 i = 0; i < 6; i++)
         {
             WeaponOrders.Add(FWeaponShot(GameLogic::GetWeaponSlot(i), n"Beam", this, nullptr, this.GetOwner().RootComponent, 
@@ -144,6 +146,7 @@ class UShipStateComponent : UActorComponent
     }
 
     // Helper to query whether a slot is currently open on this ship
+    UFUNCTION()
     bool IsOpenSlot(FGameplayTag SlotTag)
     {
         //TODO: Mandatory Tags
@@ -176,12 +179,26 @@ class UShipStateComponent : UActorComponent
     }
 
     UFUNCTION()
+    bool SetItemToInventorySlot(int Index, FGameItem NewItem)
+    {
+        if (Index < 0 || !NewItem.IsValid())
+            return false;
+
+        // Pad with default/empty items so Index is in bounds
+        if (Index >= Inventory.Num())
+        {
+            Inventory.SetNum(Index + 1);
+        }
+
+        // Overwrite that slot (or check if occupied first if you want to reject/swap)
+        Inventory[Index] = NewItem;
+        return true;
+    }
+
+    UFUNCTION()
     //Returns whether the equip was valid
     bool EquipItem(FGameplayTag SlotTag, FGameItem Item)
     {
-        if (SlotTag == GameplayTags::SpaceShip_Equipment_Hull)
-            return false;
-
         // Ensure the equipped hull actually provides this open slot
         if (!IsOpenSlot(SlotTag))
         {
@@ -221,8 +238,20 @@ class UShipStateComponent : UActorComponent
     }
 
     UFUNCTION()
+    bool RemoveInventoryItem(int Index, FGameItem&out RemovedItem)
+    {
+        if (Inventory.IsValidIndex(Index))
+        {
+            RemovedItem = Inventory[Index];
+            Inventory[Index].ItemDefinition = nullptr;
+            return true;
+        }
+        return false;
+    }
+
+    UFUNCTION()
     //Returns whether we can remove unequip this item slot
-    bool UnequipItem(FGameplayTag SlotTag, FGameItem&out Removed)
+    bool UnequipItem(FGameplayTag SlotTag, FGameItem&out Removed, EContainerZone TargetDestination)
     {
         if (SlotTag == GameplayTags::SpaceShip_Equipment_Hull)
             return false;
@@ -244,7 +273,7 @@ class UShipStateComponent : UActorComponent
                 CurrentShieldPoints = 0; //TODO: Mid turn equips shouldn't change turn active stats like Shields
 
             //Unequip can either go to the Cursor Slot or to the cargo
-            if (Removed.IsValid())
+            if (Removed.IsValid() && TargetDestination != EContainerZone::CursorHeldItem)
                 Inventory.Add(Removed);
         }
 
@@ -252,17 +281,28 @@ class UShipStateComponent : UActorComponent
         return true;
     }
 
+    UFUNCTION()
+    bool QuickEquipFromInventory(int Index, FGameItem&out SwappedItem, bool&out bSwapped)
+    {
+        FGameItem RemovedItem;
+        if (RemoveInventoryItem(Index, RemovedItem))
+        {
+            return true;
+        }
+        return false;
+    }
+
     // The atomic swap: removes whatever's in SlotTag and installs NewItem in
     // the same step, so the slot is never observably empty in between. This
     // is the only way to change the hull (UnequipItem refuses it above), and
     // works the same way for any other slot too.
     UFUNCTION()
-    FGameItem SwapItem(FGameplayTag SlotTag, FGameItem NewItem)
+    bool SwapEquipment(FGameplayTag SlotTag, FGameItem NewItem, EContainerZone DestinationZone, FGameItem&out PreviousItem)
     {
         if (!IsItemCompatibleWithSlot(SlotTag, NewItem))
-            return FGameItem();
+            return false;
 
-        FGameItem Previous = GetItemInSlot(SlotTag);
+        PreviousItem = GetItemInSlot(SlotTag);
 
         if (SlotTag == GameplayTags::SpaceShip_Equipment_Hull)
         {
@@ -272,15 +312,15 @@ class UShipStateComponent : UActorComponent
         else
         {
             if (!IsOpenSlot(SlotTag))
-                return FGameItem();
+                return false;
 
             EquipmentSlots.Add(SlotTag, NewItem);
         }
 
-        if (Previous.IsValid())
-            Inventory.Add(Previous); //TODO: Mechanism could be defined whether it goes into Cursor Slot or to Cargo
+        if (PreviousItem.IsValid() && DestinationZone == EContainerZone::CurrentInventory)
+            Inventory.Add(PreviousItem); //TODO: Mechanism could be defined whether it goes into Cursor Slot or to Cargo
 
-        auto PrevEquipmentFrag = Previous.GetEquipmentFragment();
+        auto PrevEquipmentFrag = PreviousItem.GetEquipmentFragment();
         if (PrevEquipmentFrag != nullptr)
         {
             for (FStatModifier Modifier : PrevEquipmentFrag.GlobalModifiers)
@@ -298,7 +338,7 @@ class UShipStateComponent : UActorComponent
         bChangedLoadout = true;
 
         MarkStatsDirty();
-        return Previous;
+        return true;
     }
 
     UFUNCTION()
@@ -316,7 +356,7 @@ class UShipStateComponent : UActorComponent
     }
 
     UFUNCTION()
-    FGameItem InstantiateItem(UItemDefinition Definition, int32 Mass = 1)
+    FGameItem InstantiateItem(UItemDefinition Definition, int32 Mass = 25)
     {
         FGameItem NewItem;
         NewItem.ItemDefinition = Definition;
@@ -396,6 +436,7 @@ class UShipStateComponent : UActorComponent
         return CachedShipStats.Contains(StatTag) ? CachedShipStats[StatTag] : DefaultValue;
     }
 
+    //TODO: update ship's speed when Mass is changed (items added or removed)
     private void RecalculateShipStatsIfDirty()
     {
         if (!bStatsDirty)
@@ -405,7 +446,8 @@ class UShipStateComponent : UActorComponent
         bStatsDirty = false;
     }
 
-    private void RecalculateShipStats()
+    UFUNCTION()
+    void RecalculateShipStats()
     {
         CachedShipStats.Empty();
         CachedWeaponStats.Empty();
@@ -443,6 +485,7 @@ class UShipStateComponent : UActorComponent
         }
         float Mass = CalculateTotalShipMass();
         CachedShipStats.Add(GameplayTags::SpaceShip_Stat_Negative_ShipMass, Mass);
+        AvailableCargoSpace = GetAvailableCargoSpace();
 
         // Ship-wide effects (Acrine, active effects/stimulants) fold on top last.
         TArray<FGameplayTag> AggregatedTags;
@@ -481,6 +524,7 @@ class UShipStateComponent : UActorComponent
 
             float BaseWeaponRange = Weapon.GetItemStat(GameplayTags::SpaceShip_Stat_Positive_Weapon_Range);
             FComputedWeaponStats WeaponStats;
+            WeaponStats.MinDamage = Weapon.MinDamage; //This shouldn't need to be recalculated since it's not modifiable
             WeaponStats.MaxDamage = GameLogic::ApplyModifierGroup(BaseMaxDamage, DamageBonusTags, GlobalModifiers);
             WeaponStats.Range = GameLogic::ApplyModifiers(BaseWeaponRange, GameplayTags::SpaceShip_Stat_Positive_Weapon_Range, GlobalModifiers);
             CachedWeaponStats.Add(SlotTag, WeaponStats);
@@ -608,7 +652,7 @@ class UShipStateComponent : UActorComponent
             if (!HullFragment.OpenSlots.HasTagExact(SlotTag))
             {
                 FGameItem Whatever = FGameItem();
-                UnequipItem(SlotTag, Whatever); // Moves item to CargoHold and removes key from EquipmentSlots
+                UnequipItem(SlotTag, Whatever, EContainerZone::CurrentInventory); // Moves item to CargoHold and removes key from EquipmentSlots
             }
         }
 
@@ -629,7 +673,7 @@ class UShipStateComponent : UActorComponent
         UItemHull HullFragment = GetHullFragment();
         if (HullFragment != nullptr)
             TotalMass += HullFragment.GetHullMass();
-
+        
         TArray<FGameplayTag> SlotTags;
         EquipmentSlots.GetKeys(SlotTags);
         SlotTags.Remove(GameplayTags::SpaceShip_Equipment_Hull);
@@ -644,7 +688,9 @@ class UShipStateComponent : UActorComponent
         }
 
         for (const auto& CargoItem : Inventory)
+        {
             TotalMass += CargoItem.Mass;
+        }
 
         return Math::RoundToFloat(TotalMass);
     }
@@ -656,7 +702,7 @@ class UShipStateComponent : UActorComponent
         if (!EquipmentSlots.Contains(GameplayTags::SpaceShip_Equipment_Engine) || !EquipmentSlots.Contains(GameplayTags::SpaceShip_Equipment_FuelTank))
             return 0.0;
         UItemEquipment Engine = UGameUtility::GetItemFragment(EquipmentSlots[GameplayTags::SpaceShip_Equipment_Engine].Fragments, UItemEquipment);
-        if (HullFragment == nullptr || Engine == nullptr)
+        if (HullFragment == nullptr || Engine == nullptr || AvailableCargoSpace < 0)
             return 0.0;
 
         float BaseShipSpeed = HullFragment.BaseSpeed + Engine.GetItemStat(GameplayTags::SpaceShip_Stat_Positive_ShipSpeed);
@@ -841,6 +887,7 @@ class UShipStateComponent : UActorComponent
         }
     }
 
+    UFUNCTION()
     void UpdateSpeedStat()
     {
         float OldSpeed;
@@ -1131,10 +1178,108 @@ class UShipStateComponent : UActorComponent
             WeaponOrders[WeaponIndex].Target = Target;
             WeaponOrders[WeaponIndex].TargetRoot = Target.RootComponent;
         }
-
     }
 
-    // ==================================================================
+	UFUNCTION(BlueprintPure)
+	int GetEquipmentUsage() const
+	{
+		int TotalEquipmentMass = 0;
+
+		for (auto Pair : EquipmentSlots)
+		{
+			FGameplayTag SlotTag = Pair.GetKey();
+
+			// Exclude the hull slot
+			if (SlotTag == GameplayTags::SpaceShip_Equipment_Hull)
+				continue;
+
+			const FGameItem& EquippedItem = Pair.GetValue();
+
+			// Only count valid / equipped items
+			if (EquippedItem.ItemDefinition != nullptr)
+			{
+				TotalEquipmentMass += EquippedItem.Mass;
+			}
+		}
+
+		return TotalEquipmentMass;
+	}
+
+	UFUNCTION(BlueprintPure)
+	int GetEquipmentCapacity()
+	{
+        UItemHull HullFragment = GetHullFragment();
+		if (HullFragment != nullptr)
+		{
+			return Math::RoundToInt(HullFragment.GetItemStat( GameplayTags::SpaceShip_Stat_Positive_EquipmentCapacity));
+		}
+
+		return 0.0f;
+	}
+
+    UFUNCTION(BlueprintPure)
+    int GetHullDamageResistance()
+    {
+        UItemHull HullFragment = GetHullFragment();
+		if (HullFragment != nullptr)
+            return Math::RoundToInt(1 - HullFragment.GetItemStat(GameplayTags::SpaceShip_Stat_Positive_ShipDamageResistance)) * 100;
+
+        return 0;
+    }
+
+    UFUNCTION(BlueprintPure)
+    int GetShieldBlock()
+    {
+        return Math::RoundToInt(GetShipStat(GameplayTags::SpaceShip_Stat_Positive_ShieldGeneratorDamageBlock));
+    }
+
+    UFUNCTION(BlueprintPure)
+    int GetHullRepair()
+    {
+        return Math::RoundToInt(GetShipStat(GameplayTags::SpaceShip_Stat_Positive_DroidRepair));
+    }
+
+    UFUNCTION(BlueprintPure)
+    int GetAvailableCargoSpace()
+    {
+        int CargoCapacity = Math::RoundToInt(GetShipStat(GameplayTags::SpaceShip_Stat_Positive_CargoCapacity));
+
+        int CargoUsage = 0;
+        for (const auto& CargoItem : Inventory)
+        {
+            if (CargoItem.ItemDefinition != nullptr)
+            {
+                CargoUsage += CargoItem.Mass;
+            }
+        }
+
+        int EquipmentOverflow = Math::Max(0, GetEquipmentUsage() - GetEquipmentCapacity());
+
+        return CargoCapacity - CargoUsage - EquipmentOverflow;
+    }
+
+    UFUNCTION()
+    float GetMass()
+    {
+        return Math::RoundToInt(GetShipStat(GameplayTags::SpaceShip_Stat_Negative_ShipMass));
+    }
+
+    UFUNCTION()
+    bool GetTotalDamage(int&out MinimumDamage, int&out MaximumDamage)
+    {
+        MinimumDamage = 0;
+        MaximumDamage = 0;
+        TArray<FComputedWeaponStats> Weapons;
+        CachedWeaponStats.GetValues(Weapons);
+        for (FComputedWeaponStats WeaponStat : Weapons)
+        {
+            MinimumDamage += Math::RoundToInt(WeaponStat.MinDamage);
+            MaximumDamage += Math::RoundToInt(WeaponStat.MaxDamage);
+        }
+        return true;
+    }
+
+	// ==================================================================
     // Self-test: assign the four definitions below in the editor, then
     // run this to sanity-check instantiate -> equip -> stat aggregation ->
     // fire -> damage -> mass in one pass, without needing a real encounter.
@@ -1188,7 +1333,7 @@ class UShipStateComponent : UActorComponent
 
         //AddGlobalModifier(GameplayTags::StatSource_Artifact, GameplayTags::SpaceShip_Stat_Positive_DamageKinetic, EStatType::Additive, 10);
         
-        SwapItem(GameplayTags::SpaceShip_Equipment_Hull, InstantiateItem(TestHullDefinition));
+        EquipItem(GameplayTags::SpaceShip_Equipment_Hull, InstantiateItem(TestHullDefinition));
     
         if (Weapon1Definition != nullptr )
         {
@@ -1296,7 +1441,7 @@ class UShipStateComponent : UActorComponent
         // Throwaway target so the full damage pipeline can be proven without
         // a second real ship placed in the level.
         UShipStateComponent DummyTarget = Cast<UShipStateComponent>(NewObject(this, UShipStateComponent));
-        DummyTarget.SwapItem(GameplayTags::SpaceShip_Equipment_Hull, InstantiateItem(TestHullDefinition));
+        DummyTarget.EquipItem(GameplayTags::SpaceShip_Equipment_Hull, InstantiateItem(TestHullDefinition));
         DummyTarget.CurrentShieldPoints = DummyTarget.GetMaxShieldPoints();
 
         FStatAttribute Evasion = FStatAttribute();

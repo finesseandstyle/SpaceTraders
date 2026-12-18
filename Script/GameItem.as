@@ -4,27 +4,38 @@ enum EContainerZone
     CurrentInventory,
     PlanetsideStorage,
     PlanetsideShop,
+    CursorHeldItem,
     None
 }
 
 enum EMicromoduleType
 {
-	Blue,   //Level 3
-	Yellow, //Level 2
-	Red,    //Level 1
-	Special //Level 0, unique, one time only
+    Blue,	// Level 3
+    Yellow, // Level 2
+    Red,	// Level 1
+    Special // Level 0, unique, one time only
 };
 
-struct FGameItem {
+struct FCursorItem
+{
+    UPROPERTY() FGameItem Item;
+    UPROPERTY() FGameplayTag GrabbedItemRestriction;
+    UPROPERTY() EContainerZone GrabbedFrom = EContainerZone::CurrentLoadout;
+    UPROPERTY() int GrabbedIndex = 0;
+    UPROPERTY() bool bGrabbedItem = false;
+}
+
+struct FGameItem
+{
     UPROPERTY() UItemDefinition ItemDefinition;
-    UPROPERTY() int Mass = 1; //Stacks or Space occupied
+    UPROPERTY() int Mass = 1; // Stacks or Space occupied
     UPROPERTY() int Value = 0;
-    UPROPERTY() FGameplayTag Origin; //which race / faction produced it
-    UPROPERTY() FGameplayTag Manufacturer; //optional
+    UPROPERTY() FGameplayTag Origin;	   // which race / faction produced it
+    UPROPERTY() FGameplayTag Manufacturer; // optional
     UPROPERTY() TArray<UItemFragment> Fragments;
 
-    FGameItem(UItemDefinition InDefinition, int InMass, int InValue, FGameplayTag InOrigin, 
-        FGameplayTag InManufacturer = FGameplayTag(), const TArray<UItemFragment>& InFragments = TArray<UItemFragment>())
+    FGameItem(UItemDefinition InDefinition, int InMass, int InValue, FGameplayTag InOrigin,
+              FGameplayTag InManufacturer = FGameplayTag(), const TArray<UItemFragment>& InFragments = TArray<UItemFragment>())
     {
         ItemDefinition = InDefinition;
         Mass = InMass;
@@ -68,17 +79,20 @@ struct FGameItem {
 
 class UItemEquipment : UItemFragment
 {
-    //Random number, used as a seed for upgrading or comparing IDs 
+    // Random number, used as a seed for upgrading or comparing IDs
     UPROPERTY() int MagicNumber = Math::Rand();
     UPROPERTY() float CurrentDurability = 100.0;
-    //reliability doesn't need an attribute as its maximum value is only determined by Origin/Manufacturer
-    UPROPERTY() float Reliability = 100.0; //affects how fast items's durability gets degraded (non-hull)
+    // reliability doesn't need an attribute as its maximum value is only determined by Origin/Manufacturer
+    UPROPERTY() float Reliability = 100.0; // affects how fast items's durability gets degraded (non-hull)
     UPROPERTY() TArray<FStatAttribute> Stats;
-    UPROPERTY() TArray<FStatModifier> Modifiers; //only modify our own native stats
-    UPROPERTY() TArray<FStatModifier> GlobalModifiers; //can modify other stats from other equipment types
-    UPROPERTY() uint8 TechLevel = 1; //1 to 8
+    UPROPERTY() TArray<FStatModifier> Modifiers;	   // only modify our own native stats
+    UPROPERTY() TArray<FStatModifier> GlobalModifiers; // can modify other stats from other equipment types
+    UPROPERTY() uint8 TechLevel = 1;				   // 1 to 8
 
-    bool IsOperational() const { return CurrentDurability > 0.0; }
+    bool IsOperational() const
+    {
+        return CurrentDurability > 0.0;
+    }
 
     // --- NEW -----------------------------------------------------------
     // Smart recalculation: each FStatAttribute already carries its own
@@ -90,8 +104,8 @@ class UItemEquipment : UItemFragment
     // clean stats cost one branch each.
     void RecalculateStats()
     {
-        //assuming unique stat types
-        for (auto& Stat : Stats) 
+        // assuming unique stat types
+        for (auto& Stat : Stats)
         {
             if (!Stat.bDirty)
                 continue;
@@ -111,7 +125,7 @@ class UItemEquipment : UItemFragment
         return GetItemStat(GameplayTags::SpaceShip_Stat_Positive_MaximumDurability);
     }
 
-    float GetItemStat(FGameplayTag StatTag, const float DefaultValue=0.0) const
+    float GetItemStat(FGameplayTag StatTag, const float DefaultValue = 0.0) const
     {
         for (const auto& Stat : Stats)
         {
@@ -188,7 +202,7 @@ class UItemEquipment : UItemFragment
     void RemoveDurability(float Amount)
     {
         float MaxDur = GetMaximumDurability();
-        //if we remove durability
+        // if we remove durability
         float NewAmount = Amount * GameLogic::ApplyModifiers(Amount, GameplayTags::SpaceShip_Stat_Negative_DurabilityDegradation, Modifiers);
         float Degradation = GameLogic::GetEquipmentDegradationMultiplier(CurrentDurability, MaxDur) * NewAmount;
         CurrentDurability = Math::Clamp(CurrentDurability - Degradation, 0.0, MaxDur);
@@ -201,84 +215,90 @@ class UItemEquipment : UItemFragment
         CurrentDurability = Math::Clamp(CurrentDurability + Repair, 0.0, MaxDur);
     }
 
-    void RemoveUpgrades() {
+    void RemoveUpgrades()
+    {
         RemoveModifiersFromSource(GameplayTags::StatSource_Upgrade); // NEW: reuses the generalized version above
     }
 
-    void RemoveMicromodules() {
+    void RemoveMicromodules()
+    {
         RemoveModifiersFromSource(GameplayTags::StatSource_Micromodule1);
         RemoveModifiersFromSource(GameplayTags::StatSource_Micromodule2);
     }
 }
 
-//essentially a Diablo style rune that can be socketed into a compatible item
+// essentially a Diablo style rune that can be socketed into a compatible item
 class UMicromodule : UItemFragment
 {
-    //List of races and equipment slots that the micromodule can be installed into
-	//The actual stat effects can be part of a lookup data table that get added when adding the micromodule.
-    //The first slot will add stat modifiers from the Source = Micromodule1, 2nd for Micromodule2
-	//For example a micromodule that can only be installed into human space ships has these 2:
-	//Races.Coalition.Human | Equipment.Hull
-	//A micromodule that can be installed into any equipment slot and to any Coalition race has the following tags:
-	//Races.Coalition | Equipment
-	//Micromodule that can be installed into any equipment except hulls.
-	//Equipment.Weapon | Equipment.Engine | Equipment.FuelTank | Equipment.Droid | etc.
-	//This would probably better fit in a seperate data table
-    //The actual effects 
+    // List of races and equipment slots that the micromodule can be installed into
+    // The actual stat effects can be part of a lookup data table that get added when adding the micromodule.
+    // The first slot will add stat modifiers from the Source = Micromodule1, 2nd for Micromodule2
+    // For example a micromodule that can only be installed into human space ships has these 2:
+    // Races.Coalition.Human | Equipment.Hull
+    // A micromodule that can be installed into any equipment slot and to any Coalition race has the following tags:
+    // Races.Coalition | Equipment
+    // Micromodule that can be installed into any equipment except hulls.
+    // Equipment.Weapon | Equipment.Engine | Equipment.FuelTank | Equipment.Droid | etc.
+    // This would probably better fit in a seperate data table
+    // The actual effects
     FGameplayTagContainer Compatibility;
     EMicromoduleType Type;
 }
 
-//Both base values for min and max damages are defined table values for each tech level.
-//For example Rocket Launcher:
-//Maloq Race Reliability = 70, TechLevel 1, Damage: 10-12, Range: 450, MissileCapacity = 3
-//Human Race Reliability = 85, TechLevel 8, Damage: 20-25, Range: 550, MissileCapacity = 6
-
+// Both base values for min and max damages are defined table values for each tech level.
+// For example Rocket Launcher:
+// Maloq Race Reliability = 70, TechLevel 1, Damage: 10-12, Range: 450, MissileCapacity = 3
+// Human Race Reliability = 85, TechLevel 8, Damage: 20-25, Range: 550, MissileCapacity = 6
 
 class UItemWeapon : UItemEquipment
 {
-    UPROPERTY() FGameplayTag WeaponSize = GameplayTags::WeaponSize_Medium; //Small, Medium, Large
+    UPROPERTY() FGameplayTag WeaponSize = GameplayTags::WeaponSize_Medium; // Small, Medium, Large
     UPROPERTY() EWeaponFiringType WeaponType;
 
-    //Min Range, Max Range, Max damage is already part of the ItemEquipment's Stats
+    // Min Range, Max Range, Max damage is already part of the ItemEquipment's Stats
 
-    //All of these 5 values can be instead read from a Data Table or Asset, aren't expected to be modifiable anyway.
-    UPROPERTY() float MinDamage = 10; //Always related to the item's tech leve
+    // All of these 5 values can be instead read from a Data Table or Asset, aren't expected to be modifiable anyway.
+    UPROPERTY() float MinDamage = 10; // Always related to the item's tech leve
     UPROPERTY() float HeatUse = 5.0;
-	UPROPERTY() float MiningEfficiency  = 0.5; //How much  of the asteroid's mass is converted into a lootable quantity
-	UPROPERTY() float ShieldBypass = 0.0;
-    
-    UPROPERTY() TArray<UOnHitEffect> OnHitEffects; //should we use array of object for this?
-    UPROPERTY() FGameplayTag DamageType = GameplayTags::DamageType_Kinetic; //explosive, energetic, chemical
+    UPROPERTY() float MiningEfficiency = 0.5; // How much  of the asteroid's mass is converted into a lootable quantity
+    UPROPERTY() float ShieldBypass = 0.0;
+
+    UPROPERTY() TArray<UOnHitEffect> OnHitEffects;							// should we use array of object for this?
+    UPROPERTY() FGameplayTag DamageType = GameplayTags::DamageType_Kinetic; // explosive, energetic, chemical
 }
 
 class UItemHull : UItemEquipment
 {
-	UPROPERTY() FGameplayTagContainer OpenSlots; //Spaceship_Equipment tags
+    UPROPERTY() FGameplayTagContainer OpenSlots; // Spaceship_Equipment tags
     UPROPERTY() float BaseSpeed = 300;
 
-	float GetHullSize() { 
-        return GetItemStat(GameplayTags::SpaceShip_Stat_Positive_CargoCapacity) + 
-               GetItemStat(GameplayTags::SpaceShip_Stat_Positive_EquipmentCapacity); 
+    float GetHullSize()
+    {
+        return GetItemStat(GameplayTags::SpaceShip_Stat_Positive_CargoCapacity) +
+               GetItemStat(GameplayTags::SpaceShip_Stat_Positive_EquipmentCapacity);
     }
-    float GetHullMass() { return Math::RoundToFloat(GetHullSize() * (0.6 + 0.03 * (TechLevel - 1))); }
+    float GetHullMass()
+    {
+        return Math::RoundToFloat(GetHullSize() * (0.6 + 0.03 * (TechLevel - 1)));
+    }
 };
 
 class UItemFuelTank : UItemEquipment
 {
-    UPROPERTY() float CurrentFuel = 20;
+    UPROPERTY()
+    float CurrentFuel = 20;
 }
 
-
-class UOnHitEffect : UObject //not sure if it should extend uobject
+class UOnHitEffect : UObject // not sure if it should extend uobject
 {
-    //describes what fx to use, on hit behavior (AoE, chain lighting, single target and their related params), 
-    //damage if it exists, type of effect(s) - slowdown, extra damage, equipment block, item durability damage, DoT, etc.
+    // describes what fx to use, on hit behavior (AoE, chain lighting, single target and their related params),
+    // damage if it exists, type of effect(s) - slowdown, extra damage, equipment block, item durability damage, DoT, etc.
 }
 
-//Modifiable stats like MaxHealth, MaxShieldPoints, MaxDamage, WeaponRange, RadarRange, ShipSpeed
+// Modifiable stats like MaxHealth, MaxShieldPoints, MaxDamage, WeaponRange, RadarRange, ShipSpeed
 class UItemTradeContainer : UItemFragment
 {
+    UPROPERTY() ETradeGoodType Type;
     UPROPERTY() TArray<FTradeGoodStack> TradeStack;
 }
 
@@ -286,8 +306,8 @@ struct FStatAttribute
 {
     UPROPERTY() FGameplayTag StatTag;
     UPROPERTY() float BaseValue = 100.0;
-    UPROPERTY() float Value = 100.0; //Base Value + Any Upgrades + Any Micromodule Effects
-    UPROPERTY() bool bDirty = false; //we only flag as dirty when we modify the stat, for example upgrade it, add a micromodule, etc
+    UPROPERTY() float Value = 100.0; // Base Value + Any Upgrades + Any Micromodule Effects
+    UPROPERTY() bool bDirty = false; // we only flag as dirty when we modify the stat, for example upgrade it, add a micromodule, etc
 
     FStatAttribute(FGameplayTag InStatTag, const float InBaseValue)
     {
@@ -313,15 +333,15 @@ enum EStatType
 
 struct FStatModifier
 {
-    //Purely for book
-    UPROPERTY() FGameplayTag SourceType; //Upgrade, Micromodule1/2, Acrine, Artifact, Active Effects like Stimulants, etc.
-    UPROPERTY() FGameplayTag StatTag; //Engine Speed, Radar Range, Weapon Max Damage, the actual stat type
+    // Purely for book
+    UPROPERTY() FGameplayTag SourceType; // Upgrade, Micromodule1/2, Acrine, Artifact, Active Effects like Stimulants, etc.
+    UPROPERTY() FGameplayTag StatTag;	 // Engine Speed, Radar Range, Weapon Max Damage, the actual stat type
     UPROPERTY() EStatType Type;
     UPROPERTY() float Value = 0.0;
 
     bool opEquals(const FStatModifier& Other) const
     {
-        return SourceType == Other.SourceType && StatTag == Other.StatTag && Type == Other.Type && Value==Other.Value;
+        return SourceType == Other.SourceType && StatTag == Other.StatTag && Type == Other.Type && Value == Other.Value;
     }
 
     FStatModifier(FGameplayTag InSource, FGameplayTag InTag, EStatType InType, const float InValue)

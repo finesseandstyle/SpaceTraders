@@ -782,4 +782,22 @@ namespace EconomyLogic
             default:                       return 0;
         }
     }
+
+    UFUNCTION(BlueprintPure)
+    float GetBaseTradeGoodsAmount()
+    {
+        return BaseTradeGoodsAmount;
+    }
+
+    UFUNCTION(BlueprintPure)
+    float GetDeficitSupplyRatio()
+    {
+        return DeficitSupplyRatio;
+    }
+
+    UFUNCTION(BlueprintPure)
+    float GetMajorSurplusSupplyRatio()
+    {
+        return MajorSurplusSupplyRatio;
+    }
 }
