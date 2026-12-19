@@ -18,7 +18,6 @@ class SBox;
 class SButton;
 class SImage;
 
-
 /** Plain-C++ mirror of everything the designer can configure; pushed into the Slate widget. */
 struct FScrollArrowBarSettings
 {
@@ -57,6 +56,9 @@ struct FScrollArrowBarSettings
 
 	/** Drawn behind the whole sidebar (arrows + scroll bar) whenever the sidebar is visible. */
 	FSlateBrush SideBarBackground;
+
+	/** Opacity of the whole sidebar (arrows, scroll bar and background). 0 = invisible. */
+	float SideBarOpacity = 1.0f;
 
 	/** Spacing around the whole sidebar, outside the background. */
 	FMargin SideBarPadding = FMargin(0.0f);
@@ -131,6 +133,9 @@ public:
 	TSharedRef<SScrollBar> GetScrollBar() const { return ScrollBar.ToSharedRef(); }
 
 	void SetSettings(const FScrollArrowBarSettings& InSettings);
+
+	/** Lightweight: only changes the opacity of the whole sidebar (safe to call every frame). */
+	void SetOpacity(float InOpacity);
 
 
 private:

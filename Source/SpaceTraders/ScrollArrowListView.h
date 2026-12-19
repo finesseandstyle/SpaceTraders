@@ -7,7 +7,6 @@
 #include "SScrollArrowListView.h"
 #include "ScrollArrowListView.generated.h"
 
-
 /**
  * A ListView whose scroll bar has an arrow button at each end.
  *
@@ -53,8 +52,9 @@ public:
 	bool bShowArrowButtons = true;
 
 	/**
-	 * Keep the scroll bar area visible even when every item fits on screen. In that state the
-	 * arrow buttons are greyed out and the scroll track is hidden.
+	 * Keep the scroll bar area visible even when every item fits on screen. With arrow buttons the
+	 * arrows are greyed out and the scroll track is hidden. Without arrow buttons the scroll bar
+	 * itself stays visible instead.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Scroll Arrows")
 	bool bAlwaysShowScrollBar = false;
@@ -84,6 +84,16 @@ public:
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Scroll Arrows|Style")
 	FSlateBrush SideBarBackground;
+
+	/**
+	 * Opacity of the whole sidebar (arrow buttons, scroll bar and background): 1 = fully visible,
+	 * 0 = invisible. An invisible sidebar still takes up its space and still reacts to the mouse.
+	 * Meant to be animated, e.g. fade it in and out on hover from a UMG animation (add a track for
+	 * "Side Bar Opacity") or from Blueprint with Set Side Bar Opacity.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, BlueprintSetter = SetSideBarOpacity, Interp, Category = "Scroll Arrows|Style",
+		meta = (ClampMin = "0.0", ClampMax = "1.0", UIMin = "0.0", UIMax = "1.0"))
+	float SideBarOpacity = 1.0f;
 
 	/**
 	 * Spacing around the whole sidebar, outside its background. Use it to keep list entries away
@@ -138,6 +148,9 @@ public:
 	void SetShowArrowButtons(bool bInShowArrowButtons);
 
 	UFUNCTION(BlueprintCallable, Category = "Scroll Arrows")
+	void SetSideBarOpacity(float InOpacity);
+
+	UFUNCTION(BlueprintCallable, Category = "Scroll Arrows")
 	void SetAlwaysShowScrollBar(bool bInAlwaysShowScrollBar);
 
 	UFUNCTION(BlueprintPure, Category = "Scroll Arrows")
@@ -154,6 +167,9 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Scroll Arrows")
 	void SetEndButtonStyle(const FScrollArrowButtonStyle& InStyle);
+	
+	UFUNCTION(BlueprintPure, Category = "Scroll Arrows")
+	bool IsInteractingWithScrollBar() const;
 
 	//~ Begin UWidget Interface
 	virtual void SynchronizeProperties() override;

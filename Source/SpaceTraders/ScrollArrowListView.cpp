@@ -11,7 +11,6 @@ UScrollArrowListView::UScrollArrowListView(const FObjectInitializer& ObjectIniti
 	SideBarBackground.DrawAs = ESlateBrushDrawType::NoDrawType;
 }
 
-
 TSharedRef<STableViewBase> UScrollArrowListView::RebuildListWidget()
 {
 	LastScrollSoundItemIndex = INDEX_NONE;
@@ -98,6 +97,7 @@ FScrollArrowBarSettings UScrollArrowListView::MakeSlateSettings() const
 	Settings.ThumbDragStartSound = ThumbDragStartSound;
 	Settings.ThumbDragEndSound = ThumbDragEndSound;
 	Settings.SideBarBackground = SideBarBackground;
+	Settings.SideBarOpacity = SideBarOpacity;
 	Settings.SideBarPadding = SideBarPadding;
 	Settings.StartButtonStyle = StartButtonStyle;
 	Settings.EndButtonStyle = bUseSameStyleForBothButtons ? StartButtonStyle : EndButtonStyle;
@@ -116,6 +116,17 @@ void UScrollArrowListView::SetShowArrowButtons(bool bInShowArrowButtons)
 {
 	bShowArrowButtons = bInShowArrowButtons;
 	ApplyArrowSettings();
+}
+
+void UScrollArrowListView::SetSideBarOpacity(float InOpacity)
+{
+	SideBarOpacity = FMath::Clamp(InOpacity, 0.0f, 1.0f);
+
+	// Animation drives this every frame, so only touch the opacity instead of re-applying every setting.
+	if (const TSharedPtr<SScrollArrowListView<UObject*>> ArrowList = MyArrowListView.Pin())
+	{
+		ArrowList->SetSideBarOpacity(SideBarOpacity);
+	}
 }
 
 void UScrollArrowListView::SetAlwaysShowScrollBar(bool bInAlwaysShowScrollBar)
@@ -146,4 +157,13 @@ void UScrollArrowListView::SetEndButtonStyle(const FScrollArrowButtonStyle& InSt
 {
 	EndButtonStyle = InStyle;
 	ApplyArrowSettings();
+}
+
+bool UScrollArrowListView::IsInteractingWithScrollBar() const
+{
+	if (const TSharedPtr<SScrollArrowListView<UObject*>> ArrowList = MyArrowListView.Pin())
+	{
+		return ArrowList->ShouldKeepVisible();
+	}
+	return false;
 }

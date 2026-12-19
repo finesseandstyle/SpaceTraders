@@ -10,7 +10,6 @@
 /** Reports the list's displayed scroll offset (in items) whenever it changes. */
 DECLARE_DELEGATE_OneParam(FOnScrollArrowOffsetChanged, float /*ItemOffset*/);
 
-
 /**
  * SListView that swaps its built-in scroll bar for an SScrollArrowBar (scroll bar + two arrow buttons).
  *
@@ -87,6 +86,15 @@ public:
 		LastReportedOffset = TNumericLimits<double>::Lowest(); // report the current position again
 	}
 
+	/** Cheap path for animating the sidebar opacity every frame. */
+	void SetSideBarOpacity(float InOpacity)
+	{
+		if (ArrowBar.IsValid())
+		{
+			ArrowBar->SetOpacity(InOpacity);
+		}
+	}
+
 	void SetArrowSettings(const FScrollArrowBarSettings& InSettings)
 	{
 		bScrollBarFollowsTarget = InSettings.bScrollBarFollowsTarget;
@@ -115,6 +123,16 @@ public:
 			LastReportedOffset = this->CurrentScrollOffset;
 			OnDisplayedOffsetChanged.Execute(static_cast<float>(LastReportedOffset));
 		}
+	}
+	
+	bool ShouldKeepVisible() const
+	{
+		if (ArrowBar->GetScrollBar()->IsScrolling())
+		{
+			return true;
+		}
+
+		return this->IsHovered();
 	}
 
 private:

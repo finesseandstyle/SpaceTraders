@@ -289,9 +289,25 @@ void SScrollArrowBar::HandleThumbDragChanged(bool bDragging)
 	OnThumbDrag.ExecuteIfBound(bDragging);
 }
 
+void SScrollArrowBar::SetOpacity(float InOpacity)
+{
+	Settings.SideBarOpacity = FMath::Clamp(InOpacity, 0.0f, 1.0f);
+
+	// Tints everything inside the bar (buttons, arrows, scroll bar, background).
+	SetColorAndOpacity(FLinearColor(1.0f, 1.0f, 1.0f, Settings.SideBarOpacity));
+}
+
 void SScrollArrowBar::ApplyStyles()
 {
 	ChildSlot.SetPadding(Settings.SideBarPadding);
+	SetOpacity(Settings.SideBarOpacity);
+
+	// With arrow buttons there is something to grey out when nothing scrolls, so the scroll bar itself
+	// may vanish. Without arrow buttons that would leave nothing on screen, so "always show" keeps the
+	// scroll bar itself visible (its slot is let through in GetTrackVisibility()).
+	const bool bForceScrollBarVisible = Settings.bAlwaysShowScrollBar && !Settings.bShowArrowButtons;
+	ScrollBar->SetScrollBarAlwaysVisible(bForceScrollBarVisible);
+	ScrollBar->SetScrollBarTrackAlwaysVisible(bForceScrollBarVisible);
 
 	// Collapsed arrows drop out of the layout, so the (fill) track slot takes the whole bar.
 	const EVisibility ArrowVisibility = Settings.bShowArrowButtons ? EVisibility::Visible : EVisibility::Collapsed;
@@ -407,7 +423,10 @@ EVisibility SScrollArrowBar::GetBarVisibility() const
 
 EVisibility SScrollArrowBar::GetTrackVisibility() const
 {
-	return ScrollBar->IsNeeded() ? EVisibility::Visible : EVisibility::Hidden;
+	// IsNeeded() stays false while nothing scrolls, even for a scroll bar that is forced visible, so the
+	// "always show without arrow buttons" case has to be allowed through explicitly.
+	const bool bForceScrollBarVisible = Settings.bAlwaysShowScrollBar && !Settings.bShowArrowButtons;
+	return (ScrollBar->IsNeeded() || bForceScrollBarVisible) ? EVisibility::Visible : EVisibility::Hidden;
 }
 
 bool SScrollArrowBar::CanScrollInDirection(bool bTowardsEnd) const
